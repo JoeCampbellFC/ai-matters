@@ -3,7 +3,7 @@
  * distinct from the MCP endpoint this app talks to (same host, different
  * path). There's no separate "library id" field anywhere in this app's data
  * model: per this tenant's id convention, it's literally the part of the
- * workspace id before "!" (e.g. "ACME!123772" -> library "ACTIVE").
+ * workspace id before "!" (e.g. "ACME!123772" -> library "ACME").
  *
  * `mcpEndpointUrl` is the already-fetched MCP status's `environment` field
  * (e.g. "https://tenant.cloudimanage.com/mcp/work") -- only its origin is

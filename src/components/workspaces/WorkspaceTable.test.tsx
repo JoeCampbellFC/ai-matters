@@ -94,7 +94,7 @@ describe('WorkspaceTable', () => {
       emptyDescription: 'Try again later.',
     })
     const link = await screen.findByRole('link', { name: /open in imanage/i })
-    expect(link).toHaveAttribute('href', 'https://tenant.cloudimanage.com/work/web/r/libraries/ACTIVE/workspaces/ACME!123772')
+    expect(link).toHaveAttribute('href', 'https://tenant.cloudimanage.com/work/web/r/libraries/ACME/workspaces/ACME!123772')
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
   })

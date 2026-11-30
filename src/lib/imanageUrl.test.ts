@@ -4,7 +4,7 @@ import { buildImanageWorkspaceUrl } from './imanageUrl'
 describe('buildImanageWorkspaceUrl', () => {
   it('builds a web UI link from the MCP endpoint origin and the workspace id', () => {
     expect(buildImanageWorkspaceUrl('https://tenant.cloudimanage.com/mcp/work', 'ACME!123772')).toBe(
-      'https://tenant.cloudimanage.com/work/web/r/libraries/ACTIVE/workspaces/ACME!123772',
+      'https://tenant.cloudimanage.com/work/web/r/libraries/ACME/workspaces/ACME!123772',
     )
   })
 
