@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AppAuthRequiredError, InvalidCredentialsError } from './auth/errors.js'
 import {
   AuthRequiredError,
   McpToolError,
@@ -35,6 +36,12 @@ export interface ErrorResponseBody {
 }
 
 export function classifyError(error: unknown): { status: number; code: string; message: string } {
+  if (error instanceof AppAuthRequiredError) {
+    return { status: 401, code: 'app_auth_required', message: error.message }
+  }
+  if (error instanceof InvalidCredentialsError) {
+    return { status: 401, code: 'invalid_credentials', message: error.message }
+  }
   if (error instanceof NotConnectedError) {
     return { status: 401, code: 'not_connected', message: error.message }
   }

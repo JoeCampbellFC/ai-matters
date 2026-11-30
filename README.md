@@ -75,6 +75,10 @@ self-signed certificate (unless you have mkcert installed) — accept it to cont
 
 Run them separately if you prefer: `npm run dev` (frontend) and `npm run dev:server` (backend).
 
+The whole app sits behind a login (see [Authentication](#authentication) below) — the backend's
+first boot against a fresh database creates a single `admin` user with a random password, printed
+once to the backend's console/log output (search for "Created default app login").
+
 ### iManage administrator prerequisites
 
 Before a real connection can succeed, an iManage administrator must, in Control Center:
@@ -87,6 +91,20 @@ Before a real connection can succeed, an iManage administrator must, in Control 
 
 If any of these are missing, AI Matters surfaces a specific "authentication required" or
 "permission denied" state rather than a generic failure.
+
+## Authentication
+
+The whole app (frontend shell and every `/api/*` route except `/api/health` and
+`/api/auth/{login,logout,me}`) requires an authenticated app session — this is separate from,
+and in front of, the per-user iManage OAuth connection above. It exists so the app can't be used
+by an anonymous visitor if it's ever reachable from outside your own machine/network.
+
+Users are rows in the `app_users` table (`server/src/database/schema/users.ts`), with a scrypt
+password hash (`server/src/auth/password.ts`) — no third-party identity provider. On first boot
+against a fresh database, the backend creates a single `admin` user with a randomly generated
+password and prints it once to the console; it is never stored or logged anywhere else, so save
+it immediately. There's currently no self-service password change or user-management UI — update
+`password_hash` directly (via `hashPassword()`) or add rows by hand for additional users.
 
 ## Testing
 
@@ -116,8 +134,9 @@ server/src/
   mcp/            connection.ts (session-scoped MCP client cache), tools.ts (schema-driven
                   argument mapping), workspaceMapper.ts / libraryMapper.ts (response
                   normalization), errors.ts
-  auth/           oauthProvider.ts (session-backed OAuthClientProvider), session.ts, jwt.ts
-  routes/         auth.ts, mcp.ts, workspaces.ts, libraries.ts
+  auth/           oauthProvider.ts (session-backed OAuthClientProvider), session.ts, jwt.ts,
+                  password.ts, requireAppAuth.ts (app login gate)
+  routes/         auth.ts, appAuth.ts (login/logout/me), mcp.ts, workspaces.ts, libraries.ts
 ```
 
 ## Phase 4: PostgreSQL persistence

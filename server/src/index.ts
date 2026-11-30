@@ -5,6 +5,8 @@ import express from 'express'
 import cors from 'cors'
 import { config } from './config.js'
 import { createSessionMiddleware } from './auth/session.js'
+import { requireAppAuth } from './auth/requireAppAuth.js'
+import { appAuthRouter } from './routes/appAuth.js'
 import { authRouter } from './routes/auth.js'
 import { mcpRouter } from './routes/mcp.js'
 import { workspacesRouter } from './routes/workspaces.js'
@@ -21,6 +23,7 @@ import { sweepStaleRuns } from './matterResearch/runManager.js'
 import { verifyDatabaseConnectivity } from './database/connection.js'
 import { seedFieldDefinitions } from './database/repositories/fieldDefinitionRepository.js'
 import { seedDefaultSkills } from './database/repositories/skillsRepository.js'
+import { seedAdminUser } from './database/repositories/userRepository.js'
 
 const app = express()
 
@@ -40,6 +43,11 @@ app.use(createSessionMiddleware())
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' })
 })
+
+// Login/logout/who-am-i must stay reachable without an existing app session -- everything else under /api
+// requires one (see requireAppAuth), which is what keeps this app from being usable by an anonymous visitor.
+app.use('/api/auth', appAuthRouter)
+app.use('/api', requireAppAuth)
 
 app.use('/api/auth', authRouter)
 app.use('/api/mcp', mcpRouter)
@@ -96,7 +104,14 @@ verifyAzureOpenAiConnectivity().catch((error) => {
 // depend on Postgres. seedFieldDefinitions() is idempotent (onConflictDoNothing),
 // safe to run on every boot.
 verifyDatabaseConnectivity()
-  .then(() => Promise.all([seedFieldDefinitions(), seedDefaultSkills()]))
+  .then(async () => {
+    await Promise.all([seedFieldDefinitions(), seedDefaultSkills()])
+    const generatedPassword = await seedAdminUser()
+    if (generatedPassword) {
+      console.log('[server] Created default app login -- username: admin  password:', generatedPassword)
+      console.log('[server] This prints once, only when the admin user is first created. Store it now; change it after first login.')
+    }
+  })
   .catch((error) => {
     console.error('[server] Database connectivity/seed check failed at startup:', (error as Error).message)
   })

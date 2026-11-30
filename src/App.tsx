@@ -6,8 +6,25 @@ import { MatterDashboardPage } from '@/pages/MatterDashboardPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { PlaybooksPage } from '@/pages/PlaybooksPage'
 import { MatterFieldsPage } from '@/pages/MatterFieldsPage'
+import { LoginPage } from '@/pages/LoginPage'
+import { useAppSession } from '@/hooks/useAppAuth'
+import { Skeleton } from '@/components/ui/skeleton'
 
 function App() {
+  const { data: session, isPending } = useAppSession()
+
+  if (isPending) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Skeleton className="h-8 w-32" />
+      </div>
+    )
+  }
+
+  if (!session) {
+    return <LoginPage />
+  }
+
   return (
     <AppShell>
       <Routes>

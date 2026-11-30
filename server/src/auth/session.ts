@@ -11,9 +11,15 @@ export interface ImanageSessionData {
   discoveryState?: OAuthDiscoveryState
 }
 
+export interface AppSessionUser {
+  id: string
+  username: string
+}
+
 declare module 'express-session' {
   interface SessionData {
     imanage?: ImanageSessionData
+    appUser?: AppSessionUser
   }
 }
 
