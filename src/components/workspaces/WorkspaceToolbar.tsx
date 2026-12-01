@@ -1,8 +1,13 @@
-import { RefreshCw, Search } from 'lucide-react'
+import { Columns3, RefreshCw, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
 import { ConnectionStatusBadge } from './ConnectionStatusBadge'
+import type { ClassificationFieldOption } from '@/types/matterProfile'
 import type { Library, McpConnectionState } from '@/types/workspace'
 
 const ALL_LIBRARIES = '__all__'
@@ -17,6 +22,10 @@ interface WorkspaceToolbarProps {
   libraryId?: string
   onLibraryChange: (libraryId: string | undefined) => void
   connectionState: McpConnectionState
+  /** The 16 AI-classified dimensions available as optional extra columns on the Workspaces table. */
+  classificationFields: ClassificationFieldOption[]
+  selectedFieldIds: string[]
+  onSelectedFieldIdsChange: (fieldIds: string[]) => void
 }
 
 export function WorkspaceToolbar({
@@ -29,7 +38,14 @@ export function WorkspaceToolbar({
   libraryId,
   onLibraryChange,
   connectionState,
+  classificationFields,
+  selectedFieldIds,
+  onSelectedFieldIdsChange,
 }: WorkspaceToolbarProps) {
+  function toggleField(fieldId: string, checked: boolean) {
+    onSelectedFieldIdsChange(checked ? [...selectedFieldIds, fieldId] : selectedFieldIds.filter((id) => id !== fieldId))
+  }
+
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <form
@@ -70,6 +86,35 @@ export function WorkspaceToolbar({
       </form>
       <div className="flex items-center gap-2">
         <ConnectionStatusBadge state={connectionState} />
+        {classificationFields.length > 0 && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm">
+                <Columns3 className="size-3.5" />
+                Columns
+                {selectedFieldIds.length > 0 && <span className="text-muted-foreground">({selectedFieldIds.length})</span>}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-64">
+              <p className="px-0.5 text-xs font-medium text-muted-foreground">Show classified metadata columns</p>
+              <Separator />
+              <div className="flex max-h-80 flex-col gap-2 overflow-y-auto px-0.5 py-1">
+                {classificationFields.map((field) => (
+                  <div key={field.fieldId} className="flex items-center gap-2">
+                    <Checkbox
+                      id={`column-${field.fieldId}`}
+                      checked={selectedFieldIds.includes(field.fieldId)}
+                      onCheckedChange={(checked) => toggleField(field.fieldId, checked === true)}
+                    />
+                    <Label htmlFor={`column-${field.fieldId}`} className="font-normal">
+                      {field.label}
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
+        )}
         <Button variant="outline" size="sm" onClick={onRefresh} disabled={isRefreshing}>
           <RefreshCw className={isRefreshing ? 'size-3.5 animate-spin' : 'size-3.5'} />
           Refresh

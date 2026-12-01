@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { type Db, getDb } from '../connection.js'
 import { ConcurrencyConflictError } from '../errors.js'
 import { matterFieldValues } from '../schema/matterFields.js'
@@ -7,6 +7,12 @@ export type MatterFieldValue = typeof matterFieldValues.$inferSelect
 
 export async function listFieldValues(matterId: string, db: Db = getDb()): Promise<MatterFieldValue[]> {
   return db.select().from(matterFieldValues).where(eq(matterFieldValues.matterId, matterId))
+}
+
+/** Batch version of listFieldValues for a list of matters, e.g. the Workspaces list column picker -- one query instead of one per matter. */
+export async function listFieldValuesForMatters(matterIds: string[], db: Db = getDb()): Promise<MatterFieldValue[]> {
+  if (matterIds.length === 0) return []
+  return db.select().from(matterFieldValues).where(inArray(matterFieldValues.matterId, matterIds))
 }
 
 export async function getFieldValue(matterId: string, fieldDefinitionId: string, db: Db = getDb()): Promise<MatterFieldValue | undefined> {

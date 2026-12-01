@@ -63,3 +63,21 @@ export interface ProfileFieldUpdate {
   value: unknown
   expectedVersion: number
 }
+
+/** One classified dimension's effective value for the Workspaces list -- a trimmed-down MatterProfileField (no probabilities/override metadata), since a list row only ever renders the value and its confidence tier. */
+export interface MatterFieldSummary {
+  fieldId: ClassificationFieldId
+  fieldLabel: string
+  label: string | null
+  confidence: number | null
+  status: ClassificationStatus
+}
+
+export interface MatterSummary {
+  workspaceId: string
+  workspaceName: string | null
+  status: string
+  hasKnowledge: boolean
+  updatedAt: string
+  fields: MatterFieldSummary[]
+}

@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { type Db, getDb } from '../connection.js'
 import { matterClassifications } from '../schema/matterClassifications.js'
 
@@ -73,6 +73,21 @@ export async function listClassificationHistory(matterId: string, fieldId: strin
     .select()
     .from(matterClassifications)
     .where(and(eq(matterClassifications.matterId, matterId), eq(matterClassifications.fieldId, fieldId)))
+    .orderBy(desc(matterClassifications.classifiedAt))
+}
+
+/**
+ * Batch version of getCurrentClassification for a list of matters, e.g. the Workspaces list
+ * column picker -- one query instead of one per (matter, field). Returns every classification
+ * row ever logged for these matters, newest first; the caller picks the current one per
+ * (matterId, fieldId) by matching each matter's own currentMarkdownVersionId.
+ */
+export async function listClassificationsForMatters(matterIds: string[]): Promise<MatterClassification[]> {
+  if (matterIds.length === 0) return []
+  return getDb()
+    .select()
+    .from(matterClassifications)
+    .where(inArray(matterClassifications.matterId, matterIds))
     .orderBy(desc(matterClassifications.classifiedAt))
 }
 

@@ -14,7 +14,11 @@ import { ClassificationInProgressError, DecisionsRequestError } from '../classif
 import { TAXONOMY_VERSION } from '../classification/matterTypes.js'
 import type { ClassificationProbability } from '../classification/types.js'
 import { getDb } from '../database/connection.js'
-import { getCurrentClassification, insertClassification } from '../database/repositories/classificationRepository.js'
+import {
+  getCurrentClassification,
+  insertClassification,
+  listClassificationsForMatters,
+} from '../database/repositories/classificationRepository.js'
 import {
   getFieldDefinitionsByKeys,
   listFieldDefinitions,
@@ -25,6 +29,7 @@ import { getMatterById, updateMatterMetadata, type Matter } from '../database/re
 import {
   getFieldValue,
   listFieldValues,
+  listFieldValuesForMatters,
   updateFieldValueWithConcurrencyCheck,
   type MatterFieldValue,
 } from '../database/repositories/profileRepository.js'
@@ -33,7 +38,7 @@ import { MarkdownNotPublishedError, MatterNotFoundError } from '../database/erro
 import { validateFieldValue } from './fieldValueValidation.js'
 import { publishGeneratedMarkdown } from './matterKnowledgeService.js'
 import type { KnowledgeCitationEntry } from '../database/repositories/knowledgeRepository.js'
-import type { MatterProfile, MatterProfileField, MatterProfileFieldView, ProfileFieldUpdate } from './types.js'
+import type { MatterFieldSummary, MatterProfile, MatterProfileField, MatterProfileFieldView, ProfileFieldUpdate } from './types.js'
 
 export interface ClassificationEventSink {
   onStarted?: () => void
@@ -254,6 +259,69 @@ async function buildClassificationFieldView(matterId: string, field: Classificat
     error: classification.error ?? undefined,
     version: overrideRow?.version ?? 0,
   }
+}
+
+/**
+ * Batch counterpart to buildClassificationFieldView, for the Workspaces list's column picker --
+ * one set of queries for every matter on the page instead of ~32 per matter (2 queries x 16
+ * fields). Same override-wins-over-AI-classification precedence as the single-matter detail view.
+ */
+export async function buildMatterFieldSummaries(matters: Matter[]): Promise<Map<string, MatterFieldSummary[]>> {
+  const matterIds = matters.map((m) => m.id)
+  if (matterIds.length === 0) return new Map()
+
+  const classificationFieldIds = CLASSIFICATION_FIELDS.map((f) => f.id)
+  const [classifications, fieldValues, definitions] = await Promise.all([
+    listClassificationsForMatters(matterIds),
+    listFieldValuesForMatters(matterIds),
+    getFieldDefinitionsByKeys(classificationFieldIds),
+  ])
+
+  const fieldKeyByDefinitionId = new Map(definitions.map((d) => [d.id, d.fieldKey]))
+  const currentVersionByMatterId = new Map(matters.map((m) => [m.id, m.currentMarkdownVersionId]))
+
+  // listClassificationsForMatters already orders newest-first, so the first row seen per key is the current one.
+  const latestClassificationByKey = new Map<string, (typeof classifications)[number]>()
+  for (const row of classifications) {
+    if (row.markdownVersionId !== currentVersionByMatterId.get(row.matterId)) continue
+    const key = `${row.matterId}\u0000${row.fieldId}`
+    if (!latestClassificationByKey.has(key)) latestClassificationByKey.set(key, row)
+  }
+
+  const overrideByKey = new Map<string, MatterFieldValue>()
+  for (const row of fieldValues) {
+    if (row.valueSource !== 'user') continue
+    const fieldKey = fieldKeyByDefinitionId.get(row.fieldDefinitionId)
+    if (!fieldKey) continue
+    overrideByKey.set(`${row.matterId}\u0000${fieldKey}`, row)
+  }
+
+  const result = new Map<string, MatterFieldSummary[]>()
+  for (const matter of matters) {
+    const fields = CLASSIFICATION_FIELDS.map((field): MatterFieldSummary => {
+      const key = `${matter.id}\u0000${field.id}`
+      const overrideRow = overrideByKey.get(key)
+      if (overrideRow) {
+        const value = overrideRow.value as { valueId: string; label: string }
+        return { fieldId: field.id, fieldLabel: field.label, label: value.label, confidence: null, status: 'classified' }
+      }
+
+      const classification = latestClassificationByKey.get(key)
+      if (!classification) {
+        return { fieldId: field.id, fieldLabel: field.label, label: null, confidence: null, status: 'pending' }
+      }
+
+      return {
+        fieldId: field.id,
+        fieldLabel: field.label,
+        label: classification.label,
+        confidence: classification.confidence ? Number(classification.confidence) : null,
+        status: classification.classificationStatus as MatterFieldSummary['status'],
+      }
+    })
+    result.set(matter.id, fields)
+  }
+  return result
 }
 
 function dataTypeDefaultValue(dataType: MatterFieldDefinition['dataType']): unknown {

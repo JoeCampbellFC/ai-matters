@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { WorkspaceTable } from './WorkspaceTable'
+import type { MatterFieldSummary, MatterSummary } from '@/types/matterProfile'
 import type { Workspace } from '@/types/workspace'
 
 vi.mock('@/services/mcpService', () => ({
@@ -97,5 +98,73 @@ describe('WorkspaceTable', () => {
     expect(link).toHaveAttribute('href', 'https://tenant.cloudimanage.com/work/web/r/libraries/ACME/workspaces/ACME!123772')
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
+  })
+
+  describe('selected metadata columns', () => {
+    function matterField(overrides: Partial<MatterFieldSummary> = {}): MatterFieldSummary {
+      return { fieldId: 'matter_type', fieldLabel: 'Matter Type', label: 'Litigation', confidence: 0.92, status: 'classified', ...overrides }
+    }
+
+    function matterSummary(fields: MatterFieldSummary[]): MatterSummary {
+      return { workspaceId: 'WS-1', workspaceName: 'Acme Matter', status: 'active', hasKnowledge: true, updatedAt: '2026-01-01T00:00:00.000Z', fields }
+    }
+
+    it('renders a column header and value for each selected field', () => {
+      renderTable({
+        workspaces: [workspace({})],
+        isLoading: false,
+        isError: false,
+        onSelect: vi.fn(),
+        emptyTitle: 'No workspaces',
+        emptyDescription: 'Try again later.',
+        matterSummaries: new Map([['WS-1', matterSummary([matterField()])]]),
+        selectedFields: [{ fieldId: 'matter_type', label: 'Matter Type', choices: [] }],
+      })
+      expect(screen.getByText('Matter Type')).toBeInTheDocument()
+      expect(screen.getByText('Litigation')).toBeInTheDocument()
+    })
+
+    it('shows a dash when the matter has no summary yet for a selected field', () => {
+      renderTable({
+        workspaces: [workspace({})],
+        isLoading: false,
+        isError: false,
+        onSelect: vi.fn(),
+        emptyTitle: 'No workspaces',
+        emptyDescription: 'Try again later.',
+        selectedFields: [{ fieldId: 'matter_type', label: 'Matter Type', choices: [] }],
+      })
+      expect(screen.getByText('Matter Type')).toBeInTheDocument()
+      expect(screen.getAllByText('—').length).toBeGreaterThan(0)
+    })
+
+    it('colours the value differently for high, medium and low confidence', () => {
+      renderTable({
+        workspaces: [workspace({})],
+        isLoading: false,
+        isError: false,
+        onSelect: vi.fn(),
+        emptyTitle: 'No workspaces',
+        emptyDescription: 'Try again later.',
+        matterSummaries: new Map([
+          [
+            'WS-1',
+            matterSummary([
+              matterField({ fieldId: 'matter_type', label: 'Litigation', status: 'classified' }),
+              matterField({ fieldId: 'practice_area', label: 'Tax', status: 'review_recommended' }),
+              matterField({ fieldId: 'risk_level', label: 'High', status: 'needs_review' }),
+            ]),
+          ],
+        ]),
+        selectedFields: [
+          { fieldId: 'matter_type', label: 'Matter Type', choices: [] },
+          { fieldId: 'practice_area', label: 'Practice Area', choices: [] },
+          { fieldId: 'risk_level', label: 'Risk Level', choices: [] },
+        ],
+      })
+      expect(screen.getByText('Litigation').className).toMatch(/emerald/)
+      expect(screen.getByText('Tax').className).toMatch(/amber/)
+      expect(screen.getByText('High').className).toMatch(/rose/)
+    })
   })
 })

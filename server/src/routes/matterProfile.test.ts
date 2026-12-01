@@ -13,6 +13,7 @@ const profileServiceMocks = vi.hoisted(() => ({
   getMatterProfile: vi.fn(),
   reclassifyCurrentVersion: vi.fn(),
   updateProfileFields: vi.fn(),
+  buildMatterFieldSummaries: vi.fn().mockResolvedValue(new Map()),
 }))
 vi.mock('../services/matterProfileService.js', () => profileServiceMocks)
 
@@ -86,6 +87,7 @@ beforeEach(() => {
   for (const mockFn of Object.values(repoMocks)) mockFn.mockReset()
   accessMocks.resolveAccessibleMatter.mockResolvedValue({ matter: { id: 'matter-1', workspaceId: 'WS-1' }, workspace: { id: 'WS-1', name: 'Acme Matter' } })
   accessMocks.actorFor.mockReturnValue('test-actor')
+  profileServiceMocks.buildMatterFieldSummaries.mockResolvedValue(new Map())
 })
 
 describe('GET /api/matters/classification-fields', () => {
@@ -101,13 +103,24 @@ describe('GET /api/matters/classification-fields', () => {
 describe('GET /api/matters', () => {
   it('batch-looks-up matters for the given workspace ids', async () => {
     repoMocks.listMattersByWorkspaceIds.mockResolvedValue([
-      { workspaceId: 'WS-1', workspaceName: 'Acme', status: 'active', currentMarkdownVersionId: 'v1', updatedAt: new Date('2026-01-01') },
+      { id: 'matter-1', workspaceId: 'WS-1', workspaceName: 'Acme', status: 'active', currentMarkdownVersionId: 'v1', updatedAt: new Date('2026-01-01') },
     ])
     const res = await request(buildApp()).get('/api/matters').query({ workspaceIds: 'WS-1,WS-2' })
     expect(res.status).toBe(200)
     expect(res.body.matters).toEqual([
-      { workspaceId: 'WS-1', workspaceName: 'Acme', status: 'active', hasKnowledge: true, updatedAt: '2026-01-01T00:00:00.000Z' },
+      { workspaceId: 'WS-1', workspaceName: 'Acme', status: 'active', hasKnowledge: true, updatedAt: '2026-01-01T00:00:00.000Z', fields: [] },
     ])
+  })
+
+  it('includes each matter\'s classified field summaries, keyed by matter id', async () => {
+    repoMocks.listMattersByWorkspaceIds.mockResolvedValue([
+      { id: 'matter-1', workspaceId: 'WS-1', workspaceName: 'Acme', status: 'active', currentMarkdownVersionId: 'v1', updatedAt: new Date('2026-01-01') },
+    ])
+    const fields = [{ fieldId: 'matter_type', fieldLabel: 'Matter Type', label: 'Litigation', confidence: 0.92, status: 'classified' }]
+    profileServiceMocks.buildMatterFieldSummaries.mockResolvedValue(new Map([['matter-1', fields]]))
+    const res = await request(buildApp()).get('/api/matters').query({ workspaceIds: 'WS-1' })
+    expect(res.status).toBe(200)
+    expect(res.body.matters[0].fields).toEqual(fields)
   })
 })
 

@@ -8,7 +8,12 @@ import { config } from '../config.js'
 import { MarkdownNotPublishedError } from '../database/errors.js'
 import { actorFor, resolveAccessibleMatter } from '../services/matterAccessService.js'
 import { editMarkdown, restoreVersion } from '../services/matterKnowledgeService.js'
-import { getMatterProfile, reclassifyCurrentVersion, updateProfileFields } from '../services/matterProfileService.js'
+import {
+  buildMatterFieldSummaries,
+  getMatterProfile,
+  reclassifyCurrentVersion,
+  updateProfileFields,
+} from '../services/matterProfileService.js'
 
 export const matterProfileRouter = Router()
 
@@ -37,6 +42,7 @@ matterProfileRouter.get('/', async (req, res, next) => {
       .map((id) => id.trim())
       .filter(Boolean)
     const matters = await listMattersByWorkspaceIds(config.tenantId, workspaceIds)
+    const fieldSummaries = await buildMatterFieldSummaries(matters)
     res.json({
       matters: matters.map((m) => ({
         workspaceId: m.workspaceId,
@@ -44,6 +50,7 @@ matterProfileRouter.get('/', async (req, res, next) => {
         status: m.status,
         hasKnowledge: Boolean(m.currentMarkdownVersionId),
         updatedAt: m.updatedAt.toISOString(),
+        fields: fieldSummaries.get(m.id) ?? [],
       })),
     })
   } catch (error) {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, ShieldAlert } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -11,10 +11,13 @@ import { useWorkspaceCache } from '@/context/WorkspaceCacheContext'
 import { useLibraries } from '@/hooks/useLibraries'
 import { useMcpStatus } from '@/hooks/useMcpConnection'
 import { useRecentWorkspaces, useWorkspaceSearch } from '@/hooks/useWorkspaces'
-import { fetchMattersBatch } from '@/services/matterProfileApi'
+import { fetchClassificationFields, fetchMattersBatch } from '@/services/matterProfileApi'
 import { startMcpConnect } from '@/services/mcpService'
-import type { MatterSummary } from '@/types/matterProfile'
+import type { ClassificationFieldOption, MatterSummary } from '@/types/matterProfile'
 import type { Workspace } from '@/types/workspace'
+
+/** Shown by default so the extra-metadata feature is visible without the user opening the Columns picker first. */
+const DEFAULT_FIELD_IDS = ['matter_type', 'practice_area', 'risk_level']
 
 export function WorkspacesPage() {
   const navigate = useNavigate()
@@ -46,6 +49,16 @@ export function WorkspacesPage() {
 
   const activeTabData = activeTab === 'recent' ? recent.data : search.data
   const [matterSummaries, setMatterSummaries] = useState<Map<string, MatterSummary>>(new Map())
+
+  const [classificationFields, setClassificationFields] = useState<ClassificationFieldOption[]>([])
+  const [selectedFieldIds, setSelectedFieldIds] = useState<string[]>(DEFAULT_FIELD_IDS)
+  useEffect(() => {
+    fetchClassificationFields().then(setClassificationFields).catch(() => undefined)
+  }, [])
+  const selectedFields = useMemo(
+    () => classificationFields.filter((field) => selectedFieldIds.includes(field.fieldId)),
+    [classificationFields, selectedFieldIds],
+  )
 
   useEffect(() => {
     const workspaceIds = (activeTabData ?? []).map((w) => w.id)
@@ -129,6 +142,9 @@ export function WorkspacesPage() {
             libraryId={libraryId}
             onLibraryChange={setLibraryId}
             connectionState={status.state}
+            classificationFields={classificationFields}
+            selectedFieldIds={selectedFieldIds}
+            onSelectedFieldIdsChange={setSelectedFieldIds}
           />
 
           <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'recent' | 'search')}>
@@ -148,6 +164,7 @@ export function WorkspacesPage() {
                   emptyTitle="No recent workspaces"
                   emptyDescription="Workspaces you've opened recently in iManage Work will show up here."
                   matterSummaries={matterSummaries}
+                  selectedFields={selectedFields}
                 />
               </TabsContent>
             )}
@@ -164,6 +181,7 @@ export function WorkspacesPage() {
                     emptyTitle="No matching workspaces"
                     emptyDescription={`No workspaces matched "${submittedQuery}". Try a different search term.`}
                     matterSummaries={matterSummaries}
+                    selectedFields={selectedFields}
                   />
                 ) : (
                   <div className="rounded-lg border border-dashed border-border py-16 text-center text-sm text-muted-foreground">

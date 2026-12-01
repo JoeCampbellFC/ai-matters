@@ -14,9 +14,10 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { AlertCircle } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { ClassifiedFieldValue } from '@/components/matterProfile/ClassificationConfidence'
 import { useMcpStatus } from '@/hooks/useMcpConnection'
 import { buildImanageWorkspaceUrl } from '@/lib/imanageUrl'
-import type { MatterSummary } from '@/types/matterProfile'
+import type { ClassificationFieldOption, MatterSummary } from '@/types/matterProfile'
 import type { Workspace } from '@/types/workspace'
 
 type SortKey = 'name' | 'client' | 'matter' | 'owner' | 'lastModified'
@@ -46,6 +47,8 @@ interface WorkspaceTableProps {
   emptyDescription: string
   /** Keyed by workspaceId -- persisted Phase 4 "already analysed" status, batch-fetched by the caller. Omitted columns render only once at least one row has a summary. */
   matterSummaries?: Map<string, MatterSummary>
+  /** Classification fields the user picked in the Columns popover -- rendered as extra metadata columns, in this order. */
+  selectedFields?: ClassificationFieldOption[]
 }
 
 export function WorkspaceTable({
@@ -58,6 +61,7 @@ export function WorkspaceTable({
   emptyTitle,
   emptyDescription,
   matterSummaries,
+  selectedFields = [],
 }: WorkspaceTableProps) {
   const showMatterColumn = Boolean(matterSummaries?.size)
   const [sort, setSort] = useState<{ key: SortKey; direction: 'asc' | 'desc' } | null>(null)
@@ -106,6 +110,9 @@ export function WorkspaceTable({
               {COLUMNS.map((column) => (
                 <TableHead key={column.key}>{column.label}</TableHead>
               ))}
+              {selectedFields.map((field) => (
+                <TableHead key={field.fieldId}>{field.label}</TableHead>
+              ))}
               {showMatterColumn && <TableHead>Knowledge</TableHead>}
               <TableHead className="w-36" />
             </TableRow>
@@ -116,6 +123,11 @@ export function WorkspaceTable({
                 {COLUMNS.map((column) => (
                   <TableCell key={column.key}>
                     <Skeleton className="h-4 w-32" />
+                  </TableCell>
+                ))}
+                {selectedFields.map((field) => (
+                  <TableCell key={field.fieldId}>
+                    <Skeleton className="h-4 w-24" />
                   </TableCell>
                 ))}
                 {showMatterColumn && (
@@ -169,6 +181,9 @@ export function WorkspaceTable({
                 </button>
               </TableHead>
             ))}
+            {selectedFields.map((field) => (
+              <TableHead key={field.fieldId}>{field.label}</TableHead>
+            ))}
             {showMatterColumn && <TableHead>Knowledge</TableHead>}
             <TableHead className="w-36">Action</TableHead>
           </TableRow>
@@ -186,6 +201,18 @@ export function WorkspaceTable({
                   {workspace[column.key] ?? '—'}
                 </TableCell>
               ))}
+              {selectedFields.map((field) => {
+                const fieldSummary = matterSummaries?.get(workspace.id)?.fields.find((f) => f.fieldId === field.fieldId)
+                return (
+                  <TableCell key={field.fieldId}>
+                    <ClassifiedFieldValue
+                      label={fieldSummary?.label ?? null}
+                      confidence={fieldSummary?.confidence ?? null}
+                      status={fieldSummary?.status ?? 'pending'}
+                    />
+                  </TableCell>
+                )
+              })}
               {showMatterColumn && (
                 <TableCell>
                   {matterSummaries?.get(workspace.id) ? (

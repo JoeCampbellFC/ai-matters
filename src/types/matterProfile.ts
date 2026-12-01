@@ -89,10 +89,20 @@ export interface ProfileFieldUpdate {
   expectedVersion: number
 }
 
+/** One classified dimension's effective value for the Workspaces list -- a trimmed-down MatterProfileField (no probabilities/override metadata). */
+export interface MatterFieldSummary {
+  fieldId: string
+  fieldLabel: string
+  label: string | null
+  confidence: number | null
+  status: ClassificationStatus
+}
+
 export interface MatterSummary {
   workspaceId: string
   workspaceName: string | null
   status: string
   hasKnowledge: boolean
   updatedAt: string
+  fields: MatterFieldSummary[]
 }
