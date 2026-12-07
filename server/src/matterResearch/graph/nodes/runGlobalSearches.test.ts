@@ -108,4 +108,24 @@ describe('runGlobalSearches', () => {
       ]),
     )
   })
+
+  it('carries doc_type/author/edit_date through onto the candidate, same as workspace-listing-seeded candidates', async () => {
+    // rankCandidates scores candidates from this metadata alone (documents aren't fetched
+    // until after selection) -- without this, every `search`-discovered candidate (the
+    // majority on a real tenant) would reach ranking with type/author/date all "unknown".
+    const callTool = vi
+      .fn()
+      .mockResolvedValue(result({ results: [{ id: 'DOC-1', title: 'Settlement Agreement', doc_type: 'Agreement', author: 'J. Smith', edit_date: '2026-01-05' }] }))
+
+    const update = await runGlobalSearches(
+      state({ searchPlans: [{ query: 'q', rationale: 'r', iteration: 0 }] }),
+      config(callTool),
+    )
+
+    expect((update.candidates as Record<string, { docType?: string; author?: string; date?: string }>)['DOC-1']).toMatchObject({
+      docType: 'Agreement',
+      author: 'J. Smith',
+      date: '2026-01-05',
+    })
+  })
 })

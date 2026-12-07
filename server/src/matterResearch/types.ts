@@ -13,7 +13,7 @@ export type ResearchRunStatus = 'running' | 'succeeded' | 'failed' | 'cancelled'
 
 export type DocumentStatus = 'candidate' | 'selected' | 'reading' | 'reviewed' | 'used' | 'excluded'
 
-export type DiscoverySource = 'global_search'
+export type DiscoverySource = 'global_search' | 'workspace_listing'
 export type MembershipVerifiedBy = 'profile_match' | 'workspace_listing'
 export type MembershipExcludedReason = 'wrong_workspace' | 'membership_unverifiable' | 'profile_lookup_failed'
 

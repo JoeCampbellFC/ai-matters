@@ -3,8 +3,9 @@ import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js'
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import type { BudgetLimits } from '../../budget.js'
 import { initialBudget } from '../../budget.js'
+import type { CandidateDocument } from '../../types.js'
 import type { ResearchState } from '../state.js'
-import { loadWorkspaceDocumentIds } from './loadWorkspaceDocumentIds.js'
+import { MAX_TRAVERSAL_CANDIDATES, loadWorkspaceDocumentIds } from './loadWorkspaceDocumentIds.js'
 import type { NodeConfig } from './shared.js'
 
 const CONTAINER_CHILDREN_TOOL: Tool = {
@@ -115,6 +116,74 @@ describe('loadWorkspaceDocumentIds', () => {
     expect(folderEvents.map((e) => e.folderName)).toEqual(['WS-1', 'Correspondence', 'Documents'])
   })
 
+  it('seeds candidates straight from the listing, already verified, with metadata and folder path', async () => {
+    const callTool = vi.fn(async ({ arguments: args }: { name: string; arguments: Record<string, unknown> }) => {
+      if (args.container_id === 'WS-1') {
+        return result({
+          children: [
+            { id: 'FOLDER-1', name: 'Correspondence', type: 'folder' },
+            // Never surfaced by any search query in this scenario -- only found via traversal.
+            { id: 'DOC-1', name: 'Settlement Agreement.pdf', type: 'document', doc_type: 'Agreement', author: 'J. Smith', edit_date: '2026-01-05' },
+          ],
+        })
+      }
+      if (args.container_id === 'FOLDER-1') {
+        return result({ children: [{ id: 'DOC-2', name: 'Email re status.msg', type: 'email', edit_date: '2026-01-10' }] })
+      }
+      throw new Error(`unexpected container ${args.container_id as string}`)
+    })
+
+    const events: unknown[] = []
+    const update = await loadWorkspaceDocumentIds(state(), config(callTool, GENEROUS_LIMITS, events))
+
+    const candidates = update.candidates as Record<string, CandidateDocument>
+    expect(candidates['DOC-1']).toMatchObject({
+      documentId: 'DOC-1',
+      name: 'Settlement Agreement.pdf',
+      docType: 'Agreement',
+      author: 'J. Smith',
+      date: '2026-01-05',
+      discoveredVia: ['workspace_listing'],
+      verifiedBy: 'workspace_listing',
+      status: 'candidate',
+    })
+    expect(candidates['DOC-1'].folder).toBeUndefined() // top-level, not inside any folder
+    expect(candidates['DOC-2']).toMatchObject({ folder: 'Correspondence', date: '2026-01-10' })
+
+    const discovered = events.filter(
+      (e): e is { type: string; document: { documentId: string } } =>
+        typeof e === 'object' && e !== null && (e as { type?: string }).type === 'document_discovered',
+    )
+    expect(discovered.map((e) => e.document.documentId).sort()).toEqual(['DOC-1', 'DOC-2'])
+  })
+
+  it('orders seeded candidates most-recently-modified first', async () => {
+    const callTool = vi.fn(async () =>
+      result({
+        children: [
+          { id: 'DOC-OLD', type: 'document', edit_date: '2024-01-01' },
+          { id: 'DOC-NEW', type: 'document', edit_date: '2026-06-01' },
+          { id: 'DOC-UNDATED', type: 'document' },
+        ],
+      }),
+    )
+
+    const update = await loadWorkspaceDocumentIds(state(), config(callTool))
+    const candidates = update.candidates as Record<string, CandidateDocument>
+
+    expect(Object.keys(candidates)).toEqual(['DOC-NEW', 'DOC-OLD', 'DOC-UNDATED'])
+  })
+
+  it('caps seeded candidates so a large workspace cannot blow out rankCandidates prompt size', async () => {
+    const children = Array.from({ length: MAX_TRAVERSAL_CANDIDATES + 25 }, (_, i) => ({ id: `DOC-${i}`, type: 'document' }))
+    const callTool = vi.fn(async () => result({ children }))
+
+    const update = await loadWorkspaceDocumentIds(state(), config(callTool))
+
+    expect((update.workspaceDocumentIds as Set<string>).size).toBe(MAX_TRAVERSAL_CANDIDATES + 25)
+    expect(Object.keys(update.candidates as Record<string, CandidateDocument>).length).toBe(MAX_TRAVERSAL_CANDIDATES)
+  })
+
   it('follows cursor-based pagination within a single container', async () => {
     const callTool = vi.fn(async ({ arguments: args }: { name: string; arguments: Record<string, unknown> }) => {
       if (args.cursor === undefined) {
@@ -158,6 +227,34 @@ describe('loadWorkspaceDocumentIds', () => {
 
     expect(update.workspaceDocumentIdsComplete).toBe(true)
     expect(callTool).toHaveBeenCalledTimes(2)
+  })
+
+  it('skips a container whose page fails MCP output validation instead of aborting the whole walk', async () => {
+    // Observed live: a real tenant's get_container_children can return an item (e.g. a
+    // shortcut) that fails the MCP SDK's own structured-output validation against the
+    // server's declared schema -- MCP error -32602, "Invalid option: expected one of
+    // ...". That must not crash the entire research run.
+    const callTool = vi.fn(async ({ arguments: args }: { name: string; arguments: Record<string, unknown> }) => {
+      if (args.container_id === 'WS-1') {
+        return result({ children: [{ id: 'FOLDER-1', type: 'folder' }, { id: 'DOC-1', type: 'document' }] })
+      }
+      if (args.container_id === 'FOLDER-1') {
+        throw new Error('MCP error -32602: Output validation error: Invalid structured content for tool get_container_children')
+      }
+      throw new Error(`unexpected container ${args.container_id as string}`)
+    })
+
+    const events: unknown[] = []
+    const update = await loadWorkspaceDocumentIds(state(), config(callTool, GENEROUS_LIMITS, events))
+
+    expect(update.workspaceDocumentIds).toEqual(new Set(['DOC-1']))
+    expect(update.workspaceDocumentIdsComplete).toBe(false)
+    expect(callTool).toHaveBeenCalledTimes(2)
+
+    const messages = events
+      .filter((e): e is { type: string; message: string } => typeof e === 'object' && e !== null && (e as { type?: string }).type === 'activity')
+      .map((e) => e.message)
+    expect(messages.some((m) => m.includes('Skipped a page') && m.includes('Output validation error'))).toBe(true)
   })
 
   it('does not revisit the same container twice', async () => {

@@ -56,6 +56,26 @@ describe('listContainerChildren', () => {
 
     await expect(listContainerChildren(fakeReq(), { containerId: 'WS-1', containerType: 'workspace' })).rejects.toThrow(ToolUnavailableError)
   })
+
+  it('wraps an MCP output validation failure as a clean McpToolError instead of a raw blob', async () => {
+    // Observed live: a real tenant's get_container_children can return an item (e.g. a
+    // shortcut) that fails the MCP SDK's own structured-output validation -- MCP error
+    // -32602, "Invalid option: expected one of ...". The Browse tab must get a short,
+    // readable message instead of that raw error bubbling up as a 500.
+    const callTool = vi
+      .fn()
+      .mockRejectedValue(
+        new Error(
+          JSON.stringify([{ code: 'invalid_enum_value', path: ['children', 38, 'type'], message: 'Invalid option: expected one of "document"|"folder"|"workspace"' }]),
+        ),
+      )
+    connectionMocks.getConnection.mockResolvedValue({ client: { callTool }, tools: [CHILDREN_TOOL] })
+    const { McpToolError } = await import('../mcp/errors.js')
+
+    const promise = listContainerChildren(fakeReq(), { containerId: 'WS-1', containerType: 'workspace' })
+    await expect(promise).rejects.toThrow(McpToolError)
+    await expect(promise).rejects.toThrow('Invalid option: expected one of "document"|"folder"|"workspace" (at children.38.type)')
+  })
 })
 
 describe('searchWorkspaceDocuments', () => {

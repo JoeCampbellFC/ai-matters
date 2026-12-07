@@ -209,7 +209,20 @@ export function MatterKnowledgePanel({ workspace }: { workspace: Workspace }) {
         )}
         {currentVersion ? (
           <Button variant="outline" asChild>
-            <Link to={`/workspaces/${encodeURIComponent(workspaceId)}/dashboard`}>
+            <Link
+              to={{
+                pathname: `/workspaces/${encodeURIComponent(workspaceId)}/dashboard/preview`,
+                // The preview opens in a new tab -- a fresh SPA instance with an empty
+                // WorkspaceCacheContext -- so the name/description it needs to show
+                // ride along in the URL rather than depending on that in-memory cache.
+                search: new URLSearchParams({
+                  name: workspace.name,
+                  ...(workspace.matter ? { matter: workspace.matter } : {}),
+                }).toString(),
+              }}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               <LayoutDashboard className="size-4" />
               View Dashboard
             </Link>

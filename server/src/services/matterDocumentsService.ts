@@ -1,7 +1,7 @@
 import type { Request } from 'express'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { getConnection } from '../mcp/connection.js'
-import { ToolUnavailableError } from '../mcp/errors.js'
+import { McpToolError, ToolUnavailableError, summarizeToolError } from '../mcp/errors.js'
 import {
   GET_CONTAINER_CHILDREN_TOOL,
   GET_DOCUMENT_PROFILE_TOOL,
@@ -50,15 +50,24 @@ export async function listContainerChildren(
   const tool = tools.find((t) => t.name === GET_CONTAINER_CHILDREN_TOOL)
   if (!tool) throw new ToolUnavailableError(GET_CONTAINER_CHILDREN_TOOL)
 
-  const result = (await client.callTool({
-    name: tool.name,
-    arguments: buildGetContainerChildrenArgs(tool, {
-      containerId: input.containerId,
-      containerType: input.containerType,
-      cursor: input.cursor,
-      limit: CHILDREN_PAGE_SIZE,
-    }),
-  })) as CallToolResult
+  let result: CallToolResult
+  try {
+    result = (await client.callTool({
+      name: tool.name,
+      arguments: buildGetContainerChildrenArgs(tool, {
+        containerId: input.containerId,
+        containerType: input.containerType,
+        cursor: input.cursor,
+        limit: CHILDREN_PAGE_SIZE,
+      }),
+    })) as CallToolResult
+  } catch (error) {
+    // Observed live: a real tenant can return an item (e.g. a shortcut) that fails the
+    // MCP SDK's own structured-output validation against the server's declared schema --
+    // never surface that raw, illegible blob to the Browse tab (see loadWorkspaceDocumentIds.ts,
+    // which gives the same tolerance to the research run's own full-tree walk).
+    throw new McpToolError(summarizeToolError(error))
+  }
   return mapToolResultToContainerChildren(result)
 }
 

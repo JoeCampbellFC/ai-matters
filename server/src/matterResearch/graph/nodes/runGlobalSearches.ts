@@ -72,6 +72,13 @@ export async function runGlobalSearches(state: ResearchState, config: NodeConfig
         documentId: hit.documentId,
         name: hit.name ?? existing?.name,
         description: hit.snippet ?? existing?.description,
+        // Only `search` hits carry this -- membership verification and ranking both run on
+        // metadata alone before any document is fetched, so a hit's doc_type/author/edit_date
+        // (when the live server includes them) matters just as much here as it does for the
+        // workspace-listing-seeded candidates in loadWorkspaceDocumentIds.ts.
+        docType: hit.docType ?? existing?.docType,
+        author: hit.author ?? existing?.author,
+        date: hit.editDate ?? existing?.date,
         discoveredVia,
         status: existing?.status ?? 'candidate',
       }

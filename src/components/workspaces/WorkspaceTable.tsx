@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink, FolderOpen, Inbox } from 'lucide-react'
+import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, ExternalLink, FolderOpen, Inbox, Loader2, Sparkles, XCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -12,13 +13,21 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { AlertCircle } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ClassifiedFieldValue } from '@/components/matterProfile/ClassificationConfidence'
 import { useMcpStatus } from '@/hooks/useMcpConnection'
+import type { BulkGenerationStatus } from '@/hooks/useBulkMatterGeneration'
 import { buildImanageWorkspaceUrl } from '@/lib/imanageUrl'
 import type { ClassificationFieldOption, MatterSummary } from '@/types/matterProfile'
 import type { Workspace } from '@/types/workspace'
+
+const GENERATION_STATUS_LABEL: Record<BulkGenerationStatus, string> = {
+  starting: 'Starting…',
+  started: 'Generating…',
+  already_running: 'Generating…',
+  complete: 'Complete',
+  error: 'Failed',
+}
 
 type SortKey = 'name' | 'client' | 'matter' | 'owner' | 'lastModified'
 
@@ -49,6 +58,12 @@ interface WorkspaceTableProps {
   matterSummaries?: Map<string, MatterSummary>
   /** Classification fields the user picked in the Columns popover -- rendered as extra metadata columns, in this order. */
   selectedFields?: ClassificationFieldOption[]
+  /** Starts a Matter Summary + classification run for every selected workspace -- omit to hide bulk selection entirely. */
+  onGenerateSelected?: (workspaces: Workspace[]) => void
+  /** True while a bulk generate request is in flight -- disables the trigger button to prevent duplicate submissions. */
+  isGenerating?: boolean
+  /** Keyed by workspaceId -- the outcome of the most recent bulk-generate attempt for that row, if any. Persists across selection changes. */
+  generationStatus?: Record<string, BulkGenerationStatus>
 }
 
 export function WorkspaceTable({
@@ -62,9 +77,14 @@ export function WorkspaceTable({
   emptyDescription,
   matterSummaries,
   selectedFields = [],
+  onGenerateSelected,
+  isGenerating = false,
+  generationStatus,
 }: WorkspaceTableProps) {
   const showMatterColumn = Boolean(matterSummaries?.size)
+  const canSelect = Boolean(onGenerateSelected)
   const [sort, setSort] = useState<{ key: SortKey; direction: 'asc' | 'desc' } | null>(null)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const { data: mcpStatus } = useMcpStatus()
 
   const visibleColumns = useMemo(() => COLUMNS.filter((column) => column.show(workspaces)), [workspaces])
@@ -91,6 +111,27 @@ export function WorkspaceTable({
     })
   }
 
+  function toggleRowSelected(id: string, checked: boolean) {
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      if (checked) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
+
+  const allSelected = sortedWorkspaces.length > 0 && sortedWorkspaces.every((w) => selectedIds.has(w.id))
+  const someSelected = sortedWorkspaces.some((w) => selectedIds.has(w.id))
+
+  function toggleSelectAll(checked: boolean) {
+    setSelectedIds(checked ? new Set(sortedWorkspaces.map((w) => w.id)) : new Set())
+  }
+
+  function handleGenerateSelected() {
+    const selected = sortedWorkspaces.filter((w) => selectedIds.has(w.id))
+    onGenerateSelected?.(selected)
+  }
+
   if (isError) {
     return (
       <Alert variant="destructive">
@@ -107,6 +148,7 @@ export function WorkspaceTable({
         <Table>
           <TableHeader>
             <TableRow>
+              {canSelect && <TableHead className="w-10" />}
               {COLUMNS.map((column) => (
                 <TableHead key={column.key}>{column.label}</TableHead>
               ))}
@@ -120,6 +162,11 @@ export function WorkspaceTable({
           <TableBody>
             {Array.from({ length: 6 }).map((_, index) => (
               <TableRow key={index}>
+                {canSelect && (
+                  <TableCell>
+                    <Skeleton className="size-4" />
+                  </TableCell>
+                )}
                 {COLUMNS.map((column) => (
                   <TableCell key={column.key}>
                     <Skeleton className="h-4 w-32" />
@@ -157,10 +204,33 @@ export function WorkspaceTable({
   }
 
   return (
-    <div className="rounded-lg border border-border">
+    <div className="flex flex-col gap-2">
+      {canSelect && someSelected && (
+        <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/40 px-4 py-2">
+          <span className="text-sm font-medium text-foreground">{selectedIds.size} selected</span>
+          <Button variant="outline" size="sm" onClick={() => setSelectedIds(new Set())}>
+            Clear
+          </Button>
+          <Button size="sm" className="ml-auto" onClick={handleGenerateSelected} disabled={isGenerating}>
+            {isGenerating ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+            Generate Matter Summaries
+          </Button>
+        </div>
+      )}
+
+      <div className="rounded-lg border border-border">
       <Table>
         <TableHeader>
           <TableRow>
+            {canSelect && (
+              <TableHead className="w-10">
+                <Checkbox
+                  checked={allSelected ? true : someSelected ? 'indeterminate' : false}
+                  onCheckedChange={(checked) => toggleSelectAll(checked === true)}
+                  aria-label="Select all workspaces"
+                />
+              </TableHead>
+            )}
             {visibleColumns.map((column) => (
               <TableHead key={column.key}>
                 <button
@@ -196,6 +266,15 @@ export function WorkspaceTable({
               className="cursor-pointer"
               onClick={() => onSelect(workspace)}
             >
+              {canSelect && (
+                <TableCell onClick={(event) => event.stopPropagation()}>
+                  <Checkbox
+                    checked={selectedIds.has(workspace.id)}
+                    onCheckedChange={(checked) => toggleRowSelected(workspace.id, checked === true)}
+                    aria-label={`Select ${workspace.name}`}
+                  />
+                </TableCell>
+              )}
               {visibleColumns.map((column) => (
                 <TableCell key={column.key} className={column.key === 'name' ? 'font-medium text-foreground' : 'text-muted-foreground'}>
                   {workspace[column.key] ?? '—'}
@@ -224,6 +303,19 @@ export function WorkspaceTable({
               )}
               <TableCell>
                 <div className="flex items-center justify-end gap-1.5">
+                  {(() => {
+                    const rowStatus = generationStatus?.[workspace.id]
+                    if (!rowStatus) return null
+                    const isInProgress = rowStatus === 'starting' || rowStatus === 'started' || rowStatus === 'already_running'
+                    return (
+                      <Badge variant={rowStatus === 'error' ? 'destructive' : 'outline'} className="gap-1">
+                        {isInProgress && <Loader2 className="size-3 animate-spin" />}
+                        {rowStatus === 'complete' && <CheckCircle2 className="size-3" />}
+                        {rowStatus === 'error' && <XCircle className="size-3" />}
+                        {GENERATION_STATUS_LABEL[rowStatus]}
+                      </Badge>
+                    )
+                  })()}
                   <Button
                     variant="outline"
                     size="sm"
@@ -258,6 +350,7 @@ export function WorkspaceTable({
           ))}
         </TableBody>
       </Table>
+      </div>
     </div>
   )
 }

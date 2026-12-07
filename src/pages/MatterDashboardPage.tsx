@@ -6,22 +6,34 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/ca
 import { Skeleton } from '@/components/ui/skeleton'
 import { DashboardHero } from '@/components/matterDashboard/DashboardHero'
 import { DashboardWidgetGrid } from '@/components/matterDashboard/DashboardWidgetGrid'
+import { DashboardScannerOverlay } from '@/components/matterDashboard/materialisation/DashboardScannerOverlay'
+import { GenerationStatusPill } from '@/components/matterDashboard/materialisation/GenerationStatusPill'
+import { MaterialisingWidget } from '@/components/matterDashboard/materialisation/MaterialisingWidget'
 import { DocumentsWidget } from '@/components/matterDashboard/widgets/DocumentsWidget'
 import { MatterOverviewWidget } from '@/components/matterDashboard/widgets/MatterOverviewWidget'
 import { DocumentFocusProvider } from '@/context/DocumentFocusContext'
 import { useWorkspaceCache } from '@/context/WorkspaceCacheContext'
-import { useMatterDashboard } from '@/hooks/useMatterDashboard'
-import type { DashboardWidget } from '@/types/dashboard'
+import { useDashboardGeneration } from '@/hooks/useDashboardGeneration'
 
 export function MatterDashboardPage() {
   const { id } = useParams<{ id: string }>()
   const { getWorkspace } = useWorkspaceCache()
   const workspace = id ? getWorkspace(id) : undefined
   const workspaceId = id ?? ''
-  const { data, loading, generating, error, generate } = useMatterDashboard(workspaceId)
-  const allWidgets = data?.projection?.widgets ?? []
-  const overviewWidget = allWidgets.find((w): w is Extract<DashboardWidget, { type: 'overview' }> => w.type === 'overview')
-  const otherWidgets = allWidgets.filter((w) => w.type !== 'overview')
+  const {
+    loading,
+    error,
+    phase,
+    overviewWidget,
+    widgets,
+    citationRegistry,
+    widgetStatus,
+    activeWidgetId,
+    statusMessage,
+    scannerActive,
+    generating,
+    generate,
+  } = useDashboardGeneration(workspaceId)
 
   if (!workspace) {
     return (
@@ -56,7 +68,7 @@ export function MatterDashboardPage() {
 
         <DashboardHero
           workspace={workspace}
-          onRegenerate={data?.generated ? () => void generate() : undefined}
+          onRegenerate={phase === 'ready' ? () => void generate() : undefined}
           regenerating={generating}
         />
 
@@ -67,36 +79,48 @@ export function MatterDashboardPage() {
           </Alert>
         )}
 
-        <MatterOverviewWidget
-          matterDescription={workspace.matter}
-          summaryWidget={overviewWidget}
-          citationRegistry={data?.citationRegistry ?? []}
-        />
+        <div className="relative flex flex-col gap-4 rounded-2xl">
+          <DashboardScannerOverlay active={scannerActive} />
 
-        <DocumentsWidget workspaceId={workspaceId} citationRegistry={data?.citationRegistry ?? []} />
+          {scannerActive && (
+            <div className="flex justify-center">
+              <GenerationStatusPill message={statusMessage} />
+            </div>
+          )}
 
-        {loading ? (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Skeleton className="h-48" />
-            <Skeleton className="h-48" />
-          </div>
-        ) : !data?.generated ? (
-          <Card>
-            <CardHeader className="items-center text-center">
-              <CardTitle>No dashboard yet for this Matter Knowledge File</CardTitle>
-              <CardDescription>
-                Generate a structured dashboard from the currently published Matter Knowledge File. This never re-runs research —
-                it only transforms the Markdown that's already there.
-              </CardDescription>
-              <Button className="mt-2" onClick={() => void generate()} disabled={generating}>
-                {generating ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-                {generating ? 'Generating…' : 'Generate Dashboard'}
-              </Button>
-            </CardHeader>
-          </Card>
-        ) : (
-          <DashboardWidgetGrid widgets={otherWidgets} citationRegistry={data.citationRegistry} />
-        )}
+          <MaterialisingWidget
+            title="Matter Overview"
+            status={overviewWidget ? widgetStatus[overviewWidget.id] : 'ready'}
+            isActive={Boolean(overviewWidget) && activeWidgetId === overviewWidget?.id}
+          >
+            <MatterOverviewWidget matterDescription={workspace.matter} summaryWidget={overviewWidget} citationRegistry={citationRegistry} />
+          </MaterialisingWidget>
+
+          <DocumentsWidget workspaceId={workspaceId} citationRegistry={citationRegistry} />
+
+          {loading ? (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <Skeleton className="h-48" />
+              <Skeleton className="h-48" />
+            </div>
+          ) : phase === 'empty' ? (
+            <Card>
+              <CardHeader className="items-center text-center">
+                <CardTitle>No dashboard yet for this Matter Knowledge File</CardTitle>
+                <CardDescription>
+                  Generate a structured dashboard from the currently published Matter Knowledge File. This never re-runs research —
+                  it only transforms the Markdown that's already there.
+                </CardDescription>
+                <Button className="mt-2" onClick={() => void generate()} disabled={generating}>
+                  {generating ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                  {generating ? 'Generating…' : 'Generate Dashboard'}
+                </Button>
+              </CardHeader>
+            </Card>
+          ) : (
+            <DashboardWidgetGrid widgets={widgets} citationRegistry={citationRegistry} widgetStatus={widgetStatus} activeWidgetId={activeWidgetId} />
+          )}
+        </div>
       </div>
     </DocumentFocusProvider>
   )

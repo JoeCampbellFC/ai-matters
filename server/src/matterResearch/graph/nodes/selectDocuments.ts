@@ -16,15 +16,15 @@ export async function selectDocuments(state: ResearchState, config: NodeConfig):
   const { limits } = requireContext(config)
 
   const alreadySelected = new Set(state.selectedDocumentIds)
-  const eligible = Object.values(state.candidates)
-    .filter(
-      (c) =>
-        c.verifiedBy &&
-        c.status !== 'excluded' &&
-        c.status !== 'used' &&
-        c.status !== 'reviewed' &&
-        !alreadySelected.has(c.documentId),
-    )
+  const unhandled = Object.values(state.candidates).filter(
+    (c) =>
+      c.verifiedBy &&
+      c.status !== 'excluded' &&
+      c.status !== 'used' &&
+      c.status !== 'reviewed' &&
+      !alreadySelected.has(c.documentId),
+  )
+  const eligible = unhandled
     .filter((c) => (c.relevanceScore ?? 0) >= MIN_RELEVANCE)
     .sort((a, b) => (b.relevanceScore ?? 0) - (a.relevanceScore ?? 0))
 
@@ -42,6 +42,22 @@ export async function selectDocuments(state: ResearchState, config: NodeConfig):
     stage: 'selecting_documents',
     message: `Shortlisted ${selected.length} ${selected.length === 1 ? 'document' : 'documents'}`,
   })
+
+  // Surfaced explicitly rather than only showing up as an empty report later: a scored-but-rejected
+  // candidate pool is a very different situation from an empty one (metadata-only ranking came back
+  // too conservative, or scored ids didn't match candidates -- see rankCandidates.ts) and is otherwise
+  // invisible until "Writing matter summary" quietly produces a report with no evidence.
+  if (selected.length === 0 && unhandled.length > 0) {
+    const scored = unhandled.filter((c) => c.relevanceScore !== undefined)
+    const maxScore = scored.reduce((max, c) => Math.max(max, c.relevanceScore ?? 0), 0)
+    emit(config, {
+      type: 'activity',
+      stage: 'selecting_documents',
+      message:
+        `None of ${unhandled.length} candidate${unhandled.length === 1 ? '' : 's'} cleared the relevance bar ` +
+        `(${scored.length} scored, highest ${maxScore.toFixed(2)} vs. ${MIN_RELEVANCE} required)`,
+    })
+  }
 
   return {
     candidates,

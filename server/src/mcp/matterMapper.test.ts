@@ -40,6 +40,15 @@ describe('mapToolResultToContainerChildren', () => {
     ])
   })
 
+  it('extracts document metadata (docType/author/editDate) the same way as mapToolResultToDocumentProfile', () => {
+    const result = structuredResult({
+      children: [{ id: 'DOC-1', name: 'Engagement Letter.pdf', type: 'document', doc_type: 'Letter', author: 'A. Partner', edit_date: '2026-02-01' }],
+    })
+
+    const { children } = mapToolResultToContainerChildren(result)
+    expect(children[0]).toMatchObject({ docType: 'Letter', author: 'A. Partner', editDate: '2026-02-01' })
+  })
+
   it('extracts a pagination cursor when present', () => {
     const result = structuredResult({ children: [], next_cursor: 'abc123' })
     expect(mapToolResultToContainerChildren(result).nextCursor).toBe('abc123')
@@ -77,6 +86,15 @@ describe('mapToolResultToSearchHits', () => {
   it('leaves documentId undefined rather than inventing one', () => {
     const result = structuredResult({ results: [{ name: 'No id hit' }] })
     expect(mapToolResultToSearchHits(result).hits[0]).toMatchObject({ documentId: undefined, name: 'No id hit' })
+  })
+
+  it('extracts document metadata (docType/author/editDate) the same way as mapToolResultToContainerChildren', () => {
+    const result = structuredResult({
+      results: [{ document_id: 'DOC-1', name: 'Engagement Letter.pdf', doc_type: 'Letter', author: 'A. Partner', edit_date: '2026-02-01' }],
+    })
+
+    const { hits } = mapToolResultToSearchHits(result)
+    expect(hits[0]).toMatchObject({ docType: 'Letter', author: 'A. Partner', editDate: '2026-02-01' })
   })
 })
 

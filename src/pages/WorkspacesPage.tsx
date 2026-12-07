@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, ShieldAlert } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -8,6 +8,7 @@ import { ConnectPrompt } from '@/components/workspaces/ConnectPrompt'
 import { WorkspaceTable } from '@/components/workspaces/WorkspaceTable'
 import { WorkspaceToolbar } from '@/components/workspaces/WorkspaceToolbar'
 import { useWorkspaceCache } from '@/context/WorkspaceCacheContext'
+import { useBulkMatterGeneration } from '@/hooks/useBulkMatterGeneration'
 import { useLibraries } from '@/hooks/useLibraries'
 import { useMcpStatus } from '@/hooks/useMcpConnection'
 import { useRecentWorkspaces, useWorkspaceSearch } from '@/hooks/useWorkspaces'
@@ -60,24 +61,29 @@ export function WorkspacesPage() {
     [classificationFields, selectedFieldIds],
   )
 
-  useEffect(() => {
+  const refreshMatterSummaries = useCallback(() => {
     const workspaceIds = (activeTabData ?? []).map((w) => w.id)
     if (workspaceIds.length === 0) return
-    let active = true
     fetchMattersBatch(workspaceIds)
-      .then((matters) => {
-        if (active) setMatterSummaries(new Map(matters.map((m) => [m.workspaceId, m])))
-      })
+      .then((matters) => setMatterSummaries(new Map(matters.map((m) => [m.workspaceId, m]))))
       .catch(() => undefined)
-    return () => {
-      active = false
-    }
   }, [activeTabData])
+
+  useEffect(() => {
+    refreshMatterSummaries()
+  }, [refreshMatterSummaries])
 
   function handleSelect(workspace: Workspace) {
     remember([workspace])
     navigate(`/workspaces/${encodeURIComponent(workspace.id)}`)
   }
+
+  // Re-fetches matter summaries/classification values once a bulk-triggered run
+  // (research + its auto-classification) actually finishes, so completed rows
+  // update in place instead of needing a page refresh.
+  const { statusByWorkspaceId: generationStatus, isGenerating, generate: generateSelected } = useBulkMatterGeneration({
+    onRunSettled: refreshMatterSummaries,
+  })
 
   const activeQuery = activeTab === 'recent' ? recent : search
 
@@ -165,6 +171,9 @@ export function WorkspacesPage() {
                   emptyDescription="Workspaces you've opened recently in iManage Work will show up here."
                   matterSummaries={matterSummaries}
                   selectedFields={selectedFields}
+                  onGenerateSelected={generateSelected}
+                  isGenerating={isGenerating}
+                  generationStatus={generationStatus}
                 />
               </TabsContent>
             )}
@@ -182,6 +191,9 @@ export function WorkspacesPage() {
                     emptyDescription={`No workspaces matched "${submittedQuery}". Try a different search term.`}
                     matterSummaries={matterSummaries}
                     selectedFields={selectedFields}
+                    onGenerateSelected={generateSelected}
+                    isGenerating={isGenerating}
+                    generationStatus={generationStatus}
                   />
                 ) : (
                   <div className="rounded-lg border border-dashed border-border py-16 text-center text-sm text-muted-foreground">

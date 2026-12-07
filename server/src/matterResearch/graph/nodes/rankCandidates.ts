@@ -62,8 +62,12 @@ export async function rankCandidates(state: ResearchState, config: NodeConfig): 
   const response = await model.invoke(prompt, { signal: config.signal })
 
   const candidates: Record<string, CandidateDocument> = {}
+  let unmatched = 0
   for (const ranking of response.rankings) {
-    if (!state.candidates[ranking.documentId]) continue
+    if (!state.candidates[ranking.documentId]) {
+      unmatched += 1
+      continue
+    }
     candidates[ranking.documentId] = {
       ...state.candidates[ranking.documentId],
       relevanceScore: ranking.relevanceScore,
@@ -76,6 +80,16 @@ export async function rankCandidates(state: ResearchState, config: NodeConfig): 
     stage: 'ranking_candidates',
     message: `Assessed relevance for ${response.rankings.length} ${response.rankings.length === 1 ? 'document' : 'documents'}`,
   })
+  // Surfaced explicitly rather than failing silently: a model returning ids that don't match
+  // any submitted candidate (seen on very large batches) would otherwise leave those documents
+  // permanently unscored -- excluded from selection below threshold with no visible reason.
+  if (unmatched > 0) {
+    emit(config, {
+      type: 'activity',
+      stage: 'ranking_candidates',
+      message: `${unmatched} of ${response.rankings.length} ranked document ids didn't match any known candidate and were ignored`,
+    })
+  }
 
   return {
     candidates,

@@ -11,6 +11,10 @@ export interface ContainerChild {
   id: string
   name?: string
   type: ContainerItemType
+  /** Only meaningful for type 'document'/'email' -- extracted the same way as get_document_profile's fields, see extractDocumentMetadata. */
+  docType?: string
+  author?: string
+  editDate?: string
   raw: Record<string, unknown>
 }
 
@@ -18,6 +22,10 @@ export interface SearchHit {
   documentId?: string
   name?: string
   snippet?: string
+  /** Only meaningful when the hit is a document/email -- extracted the same way as get_document_profile's fields, see extractDocumentMetadata. */
+  docType?: string
+  author?: string
+  editDate?: string
   raw: Record<string, unknown>
 }
 
@@ -57,6 +65,15 @@ const VERSION_KEYS = ['version', 'version_number', 'versionNumber']
 const SNIPPET_KEYS = ['snippet', 'summary', 'description', 'excerpt']
 const TEXT_KEYS = ['text', 'content', 'body']
 const CURSOR_KEYS = ['next_cursor', 'nextCursor', 'cursor']
+
+/** Shared by mapToolResultToDocumentProfile and mapToolResultToContainerChildren -- both read these off the same underlying iManage item shape. */
+function extractDocumentMetadata(record: Record<string, unknown>): { docType?: string; author?: string; editDate?: string } {
+  return {
+    docType: firstString(record, DOC_TYPE_KEYS),
+    author: firstString(record, AUTHOR_KEYS),
+    editDate: firstString(record, EDIT_DATE_KEYS),
+  }
+}
 
 function firstString(record: Record<string, unknown>, keys: string[]): string | undefined {
   for (const key of keys) {
@@ -129,6 +146,7 @@ export function mapToolResultToContainerChildren(
       id,
       name: firstString(record, CHILD_NAME_KEYS),
       type: normalizeItemType(firstString(record, CHILD_TYPE_KEYS)),
+      ...extractDocumentMetadata(record),
       raw: record,
     })
   }
@@ -146,6 +164,7 @@ export function mapToolResultToSearchHits(result: CallToolResult): { hits: Searc
       documentId: firstString(record, DOCUMENT_ID_KEYS),
       name: firstString(record, DOCUMENT_NAME_KEYS),
       snippet: firstString(record, SNIPPET_KEYS),
+      ...extractDocumentMetadata(record),
       raw: record,
     })
   }
@@ -162,9 +181,7 @@ export function mapToolResultToDocumentProfile(result: CallToolResult): Document
     id,
     name: firstString(record, DOCUMENT_NAME_KEYS),
     workspaceId: firstString(record, WORKSPACE_ID_KEYS),
-    docType: firstString(record, DOC_TYPE_KEYS),
-    author: firstString(record, AUTHOR_KEYS),
-    editDate: firstString(record, EDIT_DATE_KEYS),
+    ...extractDocumentMetadata(record),
     version: firstString(record, VERSION_KEYS),
     raw: record,
   }
