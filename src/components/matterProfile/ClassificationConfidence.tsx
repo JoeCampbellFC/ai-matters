@@ -10,7 +10,7 @@ const STATUS_CONFIG: Record<ClassificationStatus, { label: string; className: st
   },
   classified: {
     label: 'Classified',
-    className: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400',
+    className: 'border-epiq-good/30 bg-epiq-good/10 text-epiq-good',
   },
   review_recommended: {
     label: 'Review Recommended',
@@ -49,9 +49,9 @@ export function ConfidenceLabel({ confidence }: { confidence: number | null }) {
  */
 const VALUE_TONE: Record<ClassificationStatus, string> = {
   pending: 'text-muted-foreground',
-  classified: 'text-emerald-700 dark:text-emerald-400',
+  classified: 'text-epiq-good',
   review_recommended: 'text-amber-700 dark:text-amber-400',
-  needs_review: 'text-rose-700 dark:text-rose-400',
+  needs_review: 'text-epiq-bad',
   failed: 'text-muted-foreground',
 }
 

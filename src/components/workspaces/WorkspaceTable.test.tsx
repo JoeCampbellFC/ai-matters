@@ -162,9 +162,9 @@ describe('WorkspaceTable', () => {
           { fieldId: 'risk_level', label: 'Risk Level', choices: [] },
         ],
       })
-      expect(screen.getByText('Litigation').className).toMatch(/emerald/)
+      expect(screen.getByText('Litigation').className).toMatch(/epiq-good/)
       expect(screen.getByText('Tax').className).toMatch(/amber/)
-      expect(screen.getByText('High').className).toMatch(/rose/)
+      expect(screen.getByText('High').className).toMatch(/epiq-bad/)
     })
   })
 })

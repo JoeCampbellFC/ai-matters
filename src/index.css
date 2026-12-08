@@ -1,14 +1,65 @@
 @import 'tailwindcss';
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource/roboto/400.css";
+@import "@fontsource/roboto/500.css";
+@import "@fontsource/roboto/700.css";
+@import "@fontsource/roboto/400-italic.css";
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Epiq Brand Guidelines 2026 -- dark base only (this app runs permanently in
+ * dark mode, see index.html's `class="dark"`). Values are the brand PDF's;
+ * role tokens (--epiq-bg, --epiq-surface, etc.) are Derived, per
+ * ux/epiq-brand-styling.skill. MSCHN-EG font files were not supplied, so the
+ * approved digital fallback (Roboto) is what actually renders.
+ */
+:root {
+  --epiq-white: #FFFFFF;
+  --epiq-midnight: #000825;
+  --epiq-core-blue: #05154D;
+  --epiq-tech-blue: #001AFF;
+  --epiq-logic-blue: #B4D2FE;
+  --epiq-pulse: #E8F593;
+  --epiq-digital-light: #F8FFCC;
+  --epiq-cyber-teal: #1CE0E6;
+  --epiq-good: #00B86B;
+  --epiq-bad: #FF4B4B;
+
+  --epiq-core-blue-80: #374471;
+  --epiq-core-blue-40: #9BA1B8;
+  --epiq-midnight-20: #CCCED3;
+  --epiq-tech-blue-60: #6676FF;
+
+  /* Dark-base role tokens (ux/epiq-brand-styling.skill, Step 4) */
+  --epiq-bg: var(--epiq-midnight);
+  --epiq-surface: var(--epiq-core-blue);
+  --epiq-surface-selected: var(--epiq-tech-blue);
+  --epiq-tile: var(--epiq-logic-blue);
+  --epiq-tile-text: var(--epiq-midnight);
+  --epiq-text: var(--epiq-white);
+  --epiq-text-secondary: var(--epiq-logic-blue);
+  --epiq-text-muted: var(--epiq-midnight-20);
+  --epiq-heading: var(--epiq-white);
+  --epiq-accent: var(--epiq-pulse);
+  --epiq-rule: var(--epiq-core-blue-80);
+  --epiq-control-border: var(--epiq-logic-blue);
+  --epiq-action-bg: var(--epiq-white);
+  --epiq-action-text: var(--epiq-tech-blue);
+  --epiq-action-bg-hover: var(--epiq-logic-blue);
+  --epiq-action-text-hover: var(--epiq-core-blue);
+  --epiq-focus: var(--epiq-accent);
+  --epiq-table-head-bg: var(--epiq-tech-blue);
+  --epiq-table-head-text: var(--epiq-white);
+
+  --epiq-radius: 0.6rem;
+}
+
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-sans: 'Roboto', Arial, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -47,75 +98,53 @@
     --radius-2xl: calc(var(--radius) * 1.8);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
-}
 
-:root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    /* Epiq semantics not covered by shadcn's generic tokens above --
+       good/bad performance indicators (Step 2) and the "tile" component
+       (Logic Blue fill, Midnight text -- e.g. a connection-status pill). */
+    --color-epiq-good: var(--epiq-good);
+    --color-epiq-bad: var(--epiq-bad);
+    --color-epiq-accent: var(--epiq-accent);
+    --color-epiq-tile: var(--epiq-tile);
+    --color-epiq-tile-foreground: var(--epiq-tile-text);
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --background: var(--epiq-bg);
+    --foreground: var(--epiq-text);
+    --card: var(--epiq-surface);
+    --card-foreground: var(--epiq-text);
+    --popover: var(--epiq-surface);
+    --popover-foreground: var(--epiq-text);
+    /* The signature colour for "primary" affordances in general (table headers, checked
+       controls, sidebar selection) -- NOT the Button component's own fill, which the brand
+       guide inverts on a dark base (see --epiq-action-* above, used directly in button.tsx). */
+    --primary: var(--epiq-tech-blue);
+    --primary-foreground: var(--epiq-text);
+    --secondary: var(--epiq-core-blue-80);
+    --secondary-foreground: var(--epiq-text);
+    --muted: var(--epiq-core-blue-80);
+    --muted-foreground: var(--epiq-text-secondary);
+    --accent: var(--epiq-surface-selected);
+    --accent-foreground: var(--epiq-text);
+    --destructive: var(--epiq-bad);
+    --border: var(--epiq-rule);
+    --input: var(--epiq-control-border);
+    --ring: var(--epiq-focus);
+    --chart-1: var(--epiq-logic-blue);
+    --chart-2: var(--epiq-cyber-teal);
+    --chart-3: var(--epiq-pulse);
+    --chart-4: var(--epiq-white);
+    --chart-5: var(--epiq-tech-blue-60);
+    --radius: var(--epiq-radius);
+    --sidebar: var(--epiq-bg);
+    --sidebar-foreground: var(--epiq-text);
+    --sidebar-primary: var(--epiq-surface-selected);
+    --sidebar-primary-foreground: var(--epiq-text);
+    --sidebar-accent: var(--epiq-surface-selected);
+    --sidebar-accent-foreground: var(--epiq-text);
+    --sidebar-border: var(--epiq-rule);
+    --sidebar-ring: var(--epiq-focus);
 }
 
 @layer base {

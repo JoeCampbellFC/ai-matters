@@ -35,7 +35,7 @@ const timelineIndicatorVariants = cva(
       variant: {
         default: "bg-muted-foreground/50",
         primary: "bg-primary",
-        success: "bg-emerald-500",
+        success: "bg-epiq-good",
         warning: "bg-amber-500",
       },
     },

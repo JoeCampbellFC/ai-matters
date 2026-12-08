@@ -21,7 +21,7 @@ export function CoverageSummary({ coverage }: { coverage?: CoverageAssessment })
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-          <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
+          <CheckCircle2 className="size-4 text-epiq-good" />
           What We Found
         </div>
         {hasCovered ? (
@@ -30,7 +30,7 @@ export function CoverageSummary({ coverage }: { coverage?: CoverageAssessment })
               <Badge
                 key={topic}
                 variant="outline"
-                className="border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400"
+                className="border-epiq-good/30 bg-epiq-good/10 text-epiq-good"
               >
                 {capitalize(topic)}
               </Badge>

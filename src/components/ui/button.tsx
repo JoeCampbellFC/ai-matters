@@ -8,7 +8,11 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/80",
+        // The brand guide inverts the primary button on a dark base (white fill, Tech Blue
+        // label) -- distinct from --primary itself, which stays Tech Blue for every other
+        // "primary" affordance (table headers, checked controls, sidebar selection).
+        default:
+          "bg-[var(--epiq-action-bg)] text-[var(--epiq-action-text)] hover:bg-[var(--epiq-action-bg-hover)] hover:text-[var(--epiq-action-text-hover)]",
         outline:
           "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:

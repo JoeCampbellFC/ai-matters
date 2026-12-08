@@ -10,7 +10,10 @@ const STATE_CONFIG: Record<
   connected: {
     label: 'Connected',
     icon: CheckCircle2,
-    className: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400',
+    // The brand's "tile" component (Logic Blue fill, Midnight text) -- matches the mockups
+    // (ux/*.png) rather than a green "good" indicator, which the guide reserves for
+    // performance/pass-fail measures, not a connection's resting state.
+    className: 'border-transparent bg-epiq-tile text-epiq-tile-foreground',
   },
   connecting: {
     label: 'Connecting…',
@@ -25,7 +28,7 @@ const STATE_CONFIG: Record<
   auth_required: {
     label: 'Authentication required',
     icon: ShieldAlert,
-    className: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400',
+    className: 'border-border bg-muted text-muted-foreground',
   },
   permission_denied: {
     label: 'Permission denied',
@@ -35,7 +38,7 @@ const STATE_CONFIG: Record<
   tool_unavailable: {
     label: 'Tool unavailable',
     icon: AlertTriangle,
-    className: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400',
+    className: 'border-border bg-muted text-muted-foreground',
   },
   error: {
     label: 'Connection error',

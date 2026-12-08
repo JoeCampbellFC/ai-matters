@@ -17,19 +17,19 @@ const STATE_CONFIG: Record<DocumentStatus, { label: string; icon: typeof CheckCi
   reading: {
     label: 'Reading…',
     icon: Loader2,
-    className: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-400',
+    // Tech Blue, not an accent colour -- this can appear several times at once in a document
+    // list, and the brand reserves "one accent per view" for a single thing that must stand out.
+    className: 'border-primary/30 bg-primary/10 text-primary',
   },
   reviewed: {
     label: 'Reviewed',
     icon: BookOpen,
-    className:
-      'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400',
+    className: 'border-epiq-good/30 bg-epiq-good/10 text-epiq-good',
   },
   used: {
     label: 'Used in summary',
     icon: CheckCircle2,
-    className:
-      'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400',
+    className: 'border-epiq-good/30 bg-epiq-good/10 text-epiq-good',
   },
   excluded: {
     label: 'Excluded',

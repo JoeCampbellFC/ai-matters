@@ -1,5 +1,6 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import { BookOpenCheck, FolderSearch, ListChecks, Settings } from 'lucide-react'
+import epiqLogo from '@/assets/epiq-logo-white.svg'
 import {
   Sidebar,
   SidebarContent,
@@ -29,12 +30,16 @@ export function AppSidebar() {
     <Sidebar variant="inset" collapsible="icon">
       <SidebarHeader>
         <div className="flex items-center gap-2 px-2 py-1.5">
-          <div className="flex size-7 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">
+          {/* Collapsed-icon fallback only -- the Epiq brand guide forbids hand-drawing the
+              actual Epiq mark (the "Q" glyph), and we only have the full wordmark file. */}
+          <div className="hidden size-7 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground group-data-[collapsible=icon]:flex">
             AM
           </div>
-          <span className="text-sm font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
-            AI Matters
-          </span>
+          <img
+            src={epiqLogo}
+            alt="Epiq"
+            className="h-6 w-auto shrink-0 group-data-[collapsible=icon]:hidden"
+          />
         </div>
       </SidebarHeader>
       <SidebarContent>
